@@ -1,3 +1,0 @@
-Architecture: remote server has endpoint to upload messages. Program running locally hooks into BlueBubble's webhook and uploads messages to server. What about E2EE?
-
-For start, we don't need E2EE. We *do* need auth.
