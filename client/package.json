@@ -3,27 +3,29 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "bun --watch build.ts",
-    "build": "bun build.ts",
-    "preview": "bun dist/index.html"
+    "dev": "vite dev",
+    "build": "vite build"
   },
   "devDependencies": {
-    "@types/react": "^18.2.0",
-    "@types/react-dom": "^18.2.0",
+    "@tailwindcss/vite": "^4.1.12",
+    "@types/react": "^19.1.11",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^5.0.1",
     "bun-plugin-tailwind": "^0.0.15",
-    "typescript": "^5.9.2"
+    "playwright": "^1.55.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.3"
   },
   "dependencies": {
     "@fortawesome/free-solid-svg-icons": "^7.0.0",
-    "@fortawesome/react-fontawesome": "^0.2.0",
+    "@fortawesome/react-fontawesome": "^3.0.0",
     "@haljs/client": "link:@haljs/client",
     "@haljs/react": "link:@haljs/react",
     "@haljs/shared": "link:@haljs/shared",
     "@radix-ui/react-toggle": "^1.0.3",
-    "@ricky0123/vad-web": "^0.0.24",
     "@vtomnet/vchat-react": "link:@vtomnet/vchat-react",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "tailwindcss": "^4.1.11"
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.12"
   }
 }
