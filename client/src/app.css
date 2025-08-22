@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@source "**/*.svelte";
-
 /* Base app styles */
 * {
   user-select: none;
@@ -36,7 +34,7 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
 }
 
-#app {
+#root {
   width: 100dvw;
   height: 100dvh;
 }

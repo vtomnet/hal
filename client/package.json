@@ -8,21 +8,22 @@
     "preview": "bun dist/index.html"
   },
   "devDependencies": {
-    "@tsconfig/svelte": "^5.0.4",
-    "bun-plugin-svelte": "^0.0.6",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
     "bun-plugin-tailwind": "^0.0.15",
-    "svelte": "^5.38.2",
     "typescript": "^5.9.2"
   },
   "dependencies": {
     "@fortawesome/free-solid-svg-icons": "^7.0.0",
+    "@fortawesome/react-fontawesome": "^0.2.0",
     "@haljs/client": "link:@haljs/client",
-    "@haljs/svelte": "link:@haljs/svelte",
+    "@haljs/react": "link:@haljs/react",
     "@haljs/shared": "link:@haljs/shared",
+    "@radix-ui/react-toggle": "^1.0.3",
     "@ricky0123/vad-web": "^0.0.24",
-    "@vtomnet/vchat-svelte": "link:@vtomnet/vchat-svelte",
-    "melt": "^0.38.0",
-    "svelte-fa": "^4.0.4",
+    "@vtomnet/vchat-react": "link:@vtomnet/vchat-react",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
     "tailwindcss": "^4.1.11"
   }
 }
