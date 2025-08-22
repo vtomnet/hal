@@ -5,22 +5,20 @@
   import {
     faMicrophone,
     faMicrophoneSlash,
+    faAngleLeft,
   } from "@fortawesome/free-solid-svg-icons";
+  import { ChatList, ChatView } from "@vtomnet/vchat-svelte";
   import { MicVAD } from "@ricky0123/vad-web";
 
-  const ENABLED_BY_DEFAULT = true;
-  const WEBRTC_SILENCE_THRESHOLD = 3000; // 3 seconds of silence before switching back to VAD
-  const VAD_TO_WEBRTC_DELAY = 300; // Brief delay to capture speech start
-  const SPEECH_CONFIRMATION_THRESHOLD = 500; // Confirm speech before switching
+  const ENABLED_BY_DEFAULT = false;
+  const WEBRTC_SILENCE_THRESHOLD = 10000;
+  const VAD_TO_WEBRTC_DELAY = 300;
+  const SPEECH_CONFIRMATION_THRESHOLD = 500;
 
-  // State management
-  type AppState =
-    | "idle"
-    | "vad_listening"
-    | "webrtc_connecting"
-    | "webrtc_active"
-    | "error";
+  type AppState = "idle" | "vad_listening" | "webrtc_connecting" | "webrtc_active" | "error";
+  type Route = { name: "list" } | { name: "chat"; chatId: string };
 
+  let route = $state<Route>({ name: "list" });
   let currentState = $state<AppState>("idle");
   let isMicOn = $state(false);
   let statusMessage = $state("");
@@ -38,8 +36,46 @@
   let webrtcConnectionTimeout: number | null = null;
   let webrtcPreConnection: RTCPeerConnection | null = null;
 
-  // 1. GRACE PERIOD IMPLEMENTATION
-  // Prevents rapid toggling between VAD and WebRTC
+  const micToggle = new Toggle({
+    value: () => isMicOn,
+    onValueChange: async () => {
+      if (isMicOn) {
+        stopMic();
+      } else {
+        await startVAD();
+      }
+    },
+  });
+
+  function parseHash(): Route {
+    const h = location.hash || "#/";
+    const parts = h.slice(1).split("/").filter(Boolean);
+    if (parts.length === 0) return { name: "list" };
+    if (parts[0] === "chat" && parts[1]) return { name: "chat", chatId: parts[1] };
+    return { name: "list" };
+  }
+
+  function onHashChange() {
+    route = parseHash();
+  }
+
+  function getStatusColor(): string {
+    switch (currentState) {
+      case "idle":
+        return "bg-gray-400";
+      case "vad_listening":
+        return "bg-blue-400";
+      case "webrtc_connecting":
+        return "bg-yellow-400";
+      case "webrtc_active":
+        return "bg-green-400";
+      case "error":
+        return "bg-red-400";
+      default:
+        return "bg-gray-400";
+    }
+  }
+
   function startSilenceTimer() {
     clearSilenceTimer();
     silenceTimer = window.setTimeout(() => {
@@ -57,24 +93,20 @@
     }
   }
 
-  // 2. ERROR HANDLING WITH GRACEFUL FALLBACK
   async function startWebRTC(usePreConnection = false) {
     try {
       currentState = "webrtc_connecting";
       statusMessage = "Connecting to voice chat...";
 
-      // Use pre-connection if available, otherwise create new
-      const pc =
-        usePreConnection && webrtcPreConnection
-          ? webrtcPreConnection
-          : new RTCPeerConnection();
-      webrtcPreConnection = null; // Clear pre-connection
+      const pc = usePreConnection && webrtcPreConnection
+        ? webrtcPreConnection
+        : new RTCPeerConnection();
+      webrtcPreConnection = null;
 
-      // Set connection timeout
       webrtcConnectionTimeout = window.setTimeout(() => {
         console.error("WebRTC connection timeout");
         handleWebRTCError(new Error("Connection timeout"));
-      }, 10000); // 10 second timeout
+      }, 10000);
 
       const tokenResponse = await fetch("/session");
       if (!tokenResponse.ok) {
@@ -84,7 +116,6 @@
       const data = await tokenResponse.json();
       const EPHEMERAL_KEY = data.client_secret.value;
 
-      // Audio setup
       const audioEl = document.createElement("audio");
       audioEl.autoplay = true;
       pc.ontrack = (e) => {
@@ -92,15 +123,11 @@
         audioElement = audioEl;
       };
 
-      // Ensure media stream exists
       if (!mediaStream) {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
       pc.addTrack(mediaStream.getTracks()[0]);
 
-      // Data channel for events
       const dc = pc.createDataChannel("oai-events");
       dc.addEventListener("message", handleWebRTCMessage);
       dc.addEventListener("error", (e) => {
@@ -132,7 +159,6 @@
       };
       await pc.setRemoteDescription(answer);
 
-      // Success - clear timeout and update state
       if (webrtcConnectionTimeout) {
         clearTimeout(webrtcConnectionTimeout);
         webrtcConnectionTimeout = null;
@@ -143,10 +169,7 @@
       currentState = "webrtc_active";
       statusMessage = "Voice chat active";
 
-      // Stop VAD since WebRTC is now handling audio
       stopVAD();
-
-      // Start monitoring for silence
       startSilenceTimer();
     } catch (error) {
       handleWebRTCError(error);
@@ -156,13 +179,11 @@
   function handleWebRTCError(error: any) {
     console.error("WebRTC error:", error);
 
-    // Clear any pending timeouts
     if (webrtcConnectionTimeout) {
       clearTimeout(webrtcConnectionTimeout);
       webrtcConnectionTimeout = null;
     }
 
-    // Clean up failed connection
     if (webrtcPreConnection) {
       webrtcPreConnection.close();
       webrtcPreConnection = null;
@@ -170,7 +191,6 @@
 
     stopWebRTC();
 
-    // Graceful fallback to VAD mode
     if (isMicOn) {
       statusMessage = "Connection failed, using local detection";
       currentState = "vad_listening";
@@ -186,7 +206,6 @@
       const event = JSON.parse(e.data);
       console.log("OpenAI event:", event);
 
-      // Handle OpenAI's VAD events
       if (event.type === "input_audio_buffer.speech_started") {
         clearSilenceTimer();
       } else if (event.type === "input_audio_buffer.speech_stopped") {
@@ -197,26 +216,6 @@
     }
   }
 
-  // 3. VISUAL FEEDBACK FOR EACH STATE
-  function getStatusColor(): string {
-    switch (currentState) {
-      case "idle":
-        return "bg-gray-400";
-      case "vad_listening":
-        return "bg-blue-400";
-      case "webrtc_connecting":
-        return "bg-yellow-400";
-      case "webrtc_active":
-        return "bg-green-400";
-      case "error":
-        return "bg-red-400";
-      default:
-        return "bg-gray-400";
-    }
-  }
-
-  // 4. BUFFER FOR SPEECH CAPTURE
-  // Pre-connection preparation while VAD is still running
   async function prepareWebRTCConnection() {
     try {
       if (webrtcPreConnection) {
@@ -225,11 +224,8 @@
 
       webrtcPreConnection = new RTCPeerConnection();
 
-      // Pre-setup as much as possible
       if (!mediaStream) {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
       webrtcPreConnection.addTrack(mediaStream.getTracks()[0]);
 
@@ -240,24 +236,14 @@
     }
   }
 
-  // 5. IMPROVED STATE TRANSITIONS
   async function switchFromVADToWebRTC() {
     if (currentState !== "vad_listening") return;
-
     console.log("Switching from VAD to WebRTC");
-
-    // Brief delay to capture beginning of speech + prepare connection
-    setTimeout(async () => {
-      if (currentState === "vad_listening") {
-        // Double-check state hasn't changed
-        await startWebRTC(true); // Use pre-connection if available
-      }
-    }, VAD_TO_WEBRTC_DELAY);
+    await startWebRTC(false);
   }
 
   async function switchFromWebRTCToVAD() {
     if (currentState !== "webrtc_active") return;
-
     console.log("Switching from WebRTC to VAD");
     clearSilenceTimer();
     stopWebRTC();
@@ -307,35 +293,18 @@
   async function startVAD() {
     try {
       if (!mediaStream) {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
 
       vad = await MicVAD.new({
         model: "v5",
         onSpeechStart: () => {
           console.log("VAD detected speech start");
-          // Prepare connection immediately but don't switch yet
           prepareWebRTCConnection();
-
-          // Confirm speech before switching
-          if (speechConfirmationTimer) {
-            clearTimeout(speechConfirmationTimer);
-          }
-          speechConfirmationTimer = window.setTimeout(() => {
-            if (currentState === "vad_listening") {
-              switchFromVADToWebRTC();
-            }
-          }, SPEECH_CONFIRMATION_THRESHOLD);
+          switchFromVADToWebRTC();
         },
         onSpeechEnd: () => {
           console.log("VAD detected speech end");
-          // Cancel pending switch if speech was too brief
-          if (speechConfirmationTimer) {
-            clearTimeout(speechConfirmationTimer);
-            speechConfirmationTimer = null;
-          }
         },
         stream: mediaStream,
       });
@@ -343,12 +312,11 @@
       vad.start();
       currentState = "vad_listening";
       statusMessage = "Listening for speech...";
-      isMicOn = vad.listening;
+      isMicOn = true;
     } catch (error: any) {
       console.error("Error starting VAD:", error);
       currentState = "error";
       statusMessage = `VAD Error: ${error.message}`;
-      // Fallback: allow manual activation only
     }
   }
 
@@ -378,72 +346,50 @@
     isMicOn = false;
   }
 
-  async function toggleMic() {
-    if (isMicOn) {
-      stopMic();
-    } else {
-      await startVAD();
-    }
-  }
-
-  const micToggle = new Toggle({
-    value: () => isMicOn,
-    onValueChange: () => toggleMic(),
-  });
-
-  // Cleanup on component destroy
   onMount(() => {
+    route = parseHash();
+    window.addEventListener("hashchange", onHashChange);
+
+    if (ENABLED_BY_DEFAULT) {
+      startVAD().catch(err => {
+        console.error(`Could not record microphone: ${err}`);
+        alert(`Could not record microphone: ${err}`);
+      });
+    }
+
     return () => {
+      window.removeEventListener("hashchange", onHashChange);
       stopMic();
     };
   });
-
-  if (ENABLED_BY_DEFAULT) {
-    onMount(async () => {
-      try {
-        // await startVAD(); // Uncomment to auto-start
-      } catch (err) {
-        console.error(`Could not record microphone: ${err}`);
-        alert(`Could not record microphone: ${err}`);
-      }
-    });
-  }
 </script>
 
-<main class="p-8 max-w-md mx-auto">
-  <div class="text-center space-y-4">
-    <!-- Main microphone button with state-based styling -->
-    <button
-      {...micToggle.trigger}
-      class={`p-4 rounded-full transition-all duration-200 ${getStatusColor()} ${
-        currentState === "webrtc_connecting" ? "animate-pulse" : ""
-      }`}
-      disabled={currentState === "webrtc_connecting"}
-    >
-      <Fa
-        icon={isMicOn ? faMicrophone : faMicrophoneSlash}
-        size="3x"
-        class="text-white"
-      />
-    </button>
-
-    <!-- Status display -->
-    <div class="space-y-2">
-      <div class="text-sm font-semibold">
-        Status: {currentState.replace("_", " ").toUpperCase()}
+<main class="min-h-dvh bg-white flex flex-col">
+  <header class="page-header justify-between">
+    <div class="flex items-center gap-2 min-w-0 flex-1">
+      <span class={`status-indicator ${getStatusColor()}`}></span>
+      <div class="text-xs sm:text-sm font-medium truncate">
+        {currentState.replace("_", " ").toUpperCase()}
       </div>
       {#if statusMessage}
-        <div class="text-xs text-gray-600 bg-gray-100 px-3 py-2 rounded">
-          {statusMessage}
-        </div>
+        <div class="text-xs text-gray-500 truncate hidden sm:block">· {statusMessage}</div>
       {/if}
     </div>
+    <button
+      {...micToggle.trigger}
+      class={`btn-primary transition-all duration-200 flex-shrink-0 cursor-pointer ${getStatusColor()} ${currentState === 'webrtc_connecting' ? 'animate-pulse' : ''}`}
+      aria-label="Toggle microphone"
+      disabled={currentState === 'webrtc_connecting'}
+    >
+      <Fa icon={isMicOn ? faMicrophone : faMicrophoneSlash} class="text-white w-4 h-4" />
+    </button>
+  </header>
 
-    <!-- Debug info -->
-    <div class="text-xs text-gray-500 space-y-1">
-      <div>VAD: {vad ? "Active" : "Inactive"}</div>
-      <div>WebRTC: {peerConnection ? "Connected" : "Disconnected"}</div>
-      <div>Media Stream: {mediaStream ? "Active" : "Inactive"}</div>
-    </div>
-  </div>
+  <section class="flex-1 min-h-0 overflow-hidden flex flex-col">
+    {#if route.name === 'list'}
+      <ChatList />
+    {:else}
+      <ChatView chatId={route.chatId} />
+    {/if}
+  </section>
 </main>

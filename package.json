@@ -1,0 +1,13 @@
+{
+  "name": "jarvis",
+  "private": true,
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "build": "bun run --filter '*' build",
+    "preview": "cd server && bun run preview"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ]
+}

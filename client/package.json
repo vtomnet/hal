@@ -1,0 +1,28 @@
+{
+  "name": "client",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch build.ts",
+    "build": "bun build.ts",
+    "preview": "bun dist/index.html"
+  },
+  "devDependencies": {
+    "@tsconfig/svelte": "^5.0.4",
+    "bun-plugin-svelte": "^0.0.6",
+    "bun-plugin-tailwind": "^0.0.15",
+    "svelte": "^5.38.2",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "@fortawesome/free-solid-svg-icons": "^7.0.0",
+    "@haljs/client": "link:@haljs/client",
+    "@haljs/svelte": "link:@haljs/svelte",
+    "@haljs/shared": "link:@haljs/shared",
+    "@ricky0123/vad-web": "^0.0.24",
+    "@vtomnet/vchat-svelte": "link:@vtomnet/vchat-svelte",
+    "melt": "^0.38.0",
+    "svelte-fa": "^4.0.4",
+    "tailwindcss": "^4.1.11"
+  }
+}
