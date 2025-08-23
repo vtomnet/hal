@@ -84,6 +84,8 @@ async function providerSendMessage(chat: Chat, message: Message): Promise<void> 
 const distRootUrl = new URL("../../dist/", import.meta.url);
 
 const server = Bun.serve({
+  hostname: '0.0.0.0',
+  port: 3000,
   routes: {
     "/session": async req => {
       try {

@@ -1,13 +1,18 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 
 export default defineConfig({
   plugins: [
-    react(),
-    tailwindcss()
+    react()
   ],
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    proxy: {
+      '/api': 'http://localhost:3000'
+    }
+  },
   root: '.',
   build: {
     outDir: '../dist',
@@ -25,6 +30,6 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ['react', 'react-dom'],
-    exclude: ['@haljs/react', '@vtomnet/vchat-react']
+    exclude: ['@haljs/react', '@vtomnet/vchat-ui-react']
   }
 })
